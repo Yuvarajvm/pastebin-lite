@@ -19,7 +19,15 @@ export default defineConfig({
     },
     environment: "node",
     include: ["tests/*.test.ts"],
-    env,
+    env: {
+      ...env,
+      DATABASE_URL: env.TEST_DATABASE_URL || "",
+      DATABASE_URL_POOLED: env.TEST_DATABASE_URL || "",
+      NEON_AUTH_BASE_URL: "https://auth.invalid/auth",
+      NEON_AUTH_COOKIE_SECRET: "test-only-".repeat(5),
+      NEON_AUTH_TRUSTED_ORIGIN: "http://localhost:3000",
+      NEXT_PUBLIC_APP_URL: ""
+    },
     hookTimeout: 30000,
     testTimeout: 30000
   }

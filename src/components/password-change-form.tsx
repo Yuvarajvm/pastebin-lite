@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { LockIcon, MailIcon, KeyIcon, CheckIcon, AlertTriangleIcon } from "@/components/icons";
 
 interface PasswordChangeFormProps {
@@ -20,6 +20,13 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [cooldown, setCooldown] = useState(0);
+  useEffect(() => {
+    if (!cooldown) return;
+    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
   async function handleSendOtp() {
     setIsSendingOtp(true);
     setErrorMessage(null);
@@ -34,6 +41,8 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
         throw new Error(data.error || "Failed to send verification code.");
       }
       setOtpSent(true);
+      setCooldown(60);
+      setOtpCode("");
       setStatusMessage(data.message || "A 6-digit verification code has been sent to your email.");
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Failed to send verification code.");
@@ -87,12 +96,17 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
         throw new Error(data.error || "Failed to change password.");
       }
 
-      setStatusMessage("Password changed successfully.");
+      setStatusMessage(data.revoked
+        ? "Password changed. Please sign in again."
+        : "Password changed. Session cleanup was not confirmed. Sign in again and review active sessions.");
       setCurrentPassword("");
       setOtpCode("");
       setNewPassword("");
       setConfirmPassword("");
       setOtpSent(false);
+      if (data.revoked) {
+        window.location.assign("/logout");
+      }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
@@ -178,11 +192,11 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
               <button
                 type="button"
                 onClick={handleSendOtp}
-                disabled={isSendingOtp}
+                disabled={isSendingOtp || isSubmitting || cooldown > 0}
                 className="secondary-button"
                 style={{ fontSize: "11px", padding: "4px 10px" }}
               >
-                {isSendingOtp ? "Sending code…" : otpSent ? "Resend Code" : "Send Code to Email"}
+                {isSendingOtp ? "Sending code…" : cooldown ? `Resend in ${cooldown}s` : otpSent ? "Resend Code" : "Send Code to Email"}
               </button>
             </div>
             <input
@@ -190,6 +204,9 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
               type="text"
               required
               maxLength={6}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
               placeholder="Enter 6-digit code from email"
               value={otpCode}
               onChange={(e) => setOtpCode(e.target.value)}
@@ -208,6 +225,8 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
             type="password"
             required
             minLength={8}
+            maxLength={128}
+            autoComplete="new-password"
             placeholder="At least 8 characters"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
@@ -222,6 +241,8 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
             type="password"
             required
             minLength={8}
+            maxLength={128}
+            autoComplete="new-password"
             placeholder="Re-enter new password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
@@ -231,7 +252,7 @@ export function PasswordChangeForm({ userEmail }: PasswordChangeFormProps) {
 
         <button
           type="submit"
-          disabled={isSubmitting}
+          disabled={isSubmitting || isSendingOtp}
           className="primary-button"
           style={{ width: "100%", justifyContent: "center", marginTop: "4px" }}
         >

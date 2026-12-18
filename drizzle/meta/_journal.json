@@ -29,6 +29,13 @@
       "when": 1792945612636,
       "tag": "0003_nifty_famine",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797598813124,
+      "tag": "0004_password_limits",
+      "breakpoints": true
     }
   ]
 }

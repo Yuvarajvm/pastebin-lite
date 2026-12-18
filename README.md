@@ -16,30 +16,24 @@ The committed migrations are incremental:
 
 Do not edit a migration that may already have been applied; make a new migration for every later schema change.
 
-## User Authentication & Dashboard
+- `0003` supports managed user IDs on pastes and account deletion records.
+- `0004` adds per-account password request counters. Apply it before switching traffic.
 
-- **Sign up (`/signup`, `POST /api/auth/signup`)**: Register with username, email, and Argon2-hashed password.
-- **Log in (`/login`, `POST /api/auth/login`)**: Log in with either username or email. Secure `httpOnly` 30-day session cookies.
-- **Current User (`GET /api/auth/me`)**: Returns active session user (supports both custom sessions and Neon Auth sessions).
-- **Log out (`POST /api/auth/logout`)**: Destroys session and clears cookie.
-- **My Pastes (`/my-pastes`, `GET /api/user/pastes`)**: Authenticated dashboard to view, copy, and delete user-created pastes.
-- **Delete Paste (`DELETE /api/pastes/:id`)**: Allows authenticated owners to delete their own pastes.
+## Authentication and deployment
 
-## Neon Auth (Managed Better Auth)
+Set the following values in each Vercel environment before building.
 
-- **SDK Package**: `@neondatabase/auth`
-- **Server Singleton**: `src/lib/neon-auth/server.ts` (`createNeonAuth`)
-- **Client SDK**: `src/lib/neon-auth/client.ts` (`createAuthClient`)
-- **Route Handler**: `src/app/api/auth/[...path]/route.ts` proxies Better Auth requests directly to your Neon Auth instance.
-- **Environment Variables**:
-  - `NEON_AUTH_BASE_URL`: Neon managed auth instance endpoint.
-  - `NEXT_PUBLIC_NEON_AUTH_BASE_URL`: Browser-accessible Neon auth instance endpoint.
-  - `NEON_AUTH_COOKIE_SECRET`: Secret key for session cookie signing (minimum 32 characters).
+- `NEON_AUTH_BASE_URL` is the HTTPS endpoint from the matching Neon Auth branch, including its auth path. Both the SDK and password routes use this server-only value.
+- `NEON_AUTH_COOKIE_SECRET` must be fresh and private. Generate it with `openssl rand -hex 32`. Never reuse the old fallback. Rotation invalidates existing signed session caches.
+- `NEON_AUTH_TRUSTED_ORIGIN` must match the exact public origin, including scheme and port. Register the same origin in Neon. Use http://localhost:3000 locally. Use an isolated auth branch and matching origin for previews.
+- Configure the database URLs as above. Run `npm run db:migrate` with the direct URL. Builds do not apply migrations.
 
-## Tests
+Sign-in and registration use Neon Auth under `/auth`. The profile page requires a session. The password routes use the registered email unchanged. Neon generates the code, enforces expiry and consumes the code during password reset. The current-password method also updates Neon. No SMTP credentials or local password hashes are needed for this flow.
 
-`npm.cmd test` runs unit, auth validation, and password hashing tests. Set `TEST_DATABASE_URL` to a dedicated database, apply migrations to it, then run `npm.cmd run test:integration` to verify PostgreSQL behaviour and concurrent consumption. Never point this setting at production.
+The profile endpoints allow one send per minute and five submissions per ten minutes per account. Keep provider limits enabled for direct Auth endpoints. After a change the app requests session revocation. If cleanup is unconfirmed, review active sessions. Cached session data can remain visible for up to 30 seconds.
 
-## Deployment handoff
+## Verification
 
-Create a Neon database or branch, configure `DATABASE_URL`, and run `npm.cmd run db:migrate`. Confirm the database has `users`, `sessions`, and `pastes` tables. Set the same server-side variable in Vercel, deploy, then verify `GET /api/healthz`, user signup/login, paste creation, highlighting, theme switching, page reads, expiry, and burn-after-read behavior at the public URL.
+Run `npm test` for local checks. Set `TEST_DATABASE_URL` only to a migrated disposable PostgreSQL database for database-backed cases. The managed-password test uses an in-memory provider and captures the code without sending email.
+
+After release, use a dedicated account and two browser sessions. Confirm a real email arrives, no code appears in the send response, wrong and expired codes fail, and only a valid code changes the password. Check that replay fails, the new password works in a clean browser, the old password fails, and other sessions lose access. Repeat with the current-password form. Verify the registered email alias and the resend cooldown. Do not record codes, cookies or credentials.

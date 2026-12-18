@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/neon-auth/server";
 import { noStoreHeaders } from "@/lib/api";
 import { softDeleteUserAccount } from "@/lib/user-service";
-import { KNOWN_AUTH_COOKIES } from "@/app/api/auth/logout/route";
+import { KNOWN_AUTH_COOKIES } from "@/lib/neon-auth/cookies";
 
 export const dynamic = "force-dynamic";
 

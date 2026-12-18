@@ -30,7 +30,7 @@ describe("Neon Auth Integration", () => {
     expect(accountViewPaths.SECURITY).toBe("security");
   });
 
-  it("handles anonymous paste creation without user_id", async () => {
+  it.skipIf(!process.env.TEST_DATABASE_URL)("handles anonymous paste creation without user_id", async () => {
     const paste = await createPaste({
       title: "Anonymous Test Paste",
       content: "console.log('hello anonymous');",
@@ -46,7 +46,7 @@ describe("Neon Auth Integration", () => {
     expect(fetched.viewsCount).toBe(1);
   });
 
-  it("associates pastes with authenticated Neon Auth user ID and enforces isolation", async () => {
+  it.skipIf(!process.env.TEST_DATABASE_URL)("associates pastes with authenticated Neon Auth user ID and enforces isolation", async () => {
     const userA_Id = `neon_usr_test_${Date.now()}_A`;
     const userB_Id = `neon_usr_test_${Date.now()}_B`;
 
@@ -94,7 +94,8 @@ describe("Neon Auth Integration", () => {
   });
 
   it("clears authentication cookies on POST /api/auth/logout with Secure flag on __Secure- cookies", async () => {
-    const { POST, KNOWN_AUTH_COOKIES } = await import("@/app/api/auth/logout/route");
+    const { KNOWN_AUTH_COOKIES } = await import("@/lib/neon-auth/cookies");
+    const { POST } = await import("@/app/api/auth/logout/route");
     expect(KNOWN_AUTH_COOKIES).toContain("__Secure-neon-auth.state");
     expect(KNOWN_AUTH_COOKIES).toContain("__Secure-neon-auth.pkce_code_verifier");
 

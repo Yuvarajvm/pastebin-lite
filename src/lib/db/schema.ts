@@ -67,3 +67,10 @@ export type Session = typeof sessions.$inferSelect;
 export type AccountDeletion = typeof accountDeletions.$inferSelect;
 export type Paste = typeof pastes.$inferSelect;
 
+
+// One row per account and operation. No email, code, or credential is stored.
+export const passwordLimits = pgTable("password_limits", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  attempts: integer("attempts").notNull()
+});

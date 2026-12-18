@@ -59,7 +59,7 @@ describe("Account Soft Deletion & Anti-Abuse", () => {
     expect(data.error).toContain("delete me");
   });
 
-  it("accepts valid 'delete me' confirmation and executes soft deletion", async () => {
+  it.skipIf(!process.env.TEST_DATABASE_URL)("accepts valid 'delete me' confirmation and executes soft deletion", async () => {
     mockGetSession.mockResolvedValue({
       data: {
         user: { id: "user_test_789", email: "test.user+trial@gmail.com" }
